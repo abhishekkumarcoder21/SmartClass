@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  TEACHER
+  STUDENT
+}
+
+enum HandRaiseStatus {
+  WAITING
+  CALLED
+  RESOLVED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  role      Role
+  createdAt DateTime @default(now())
+
+  // Relations
+  sessions   Session[]   @relation("TeacherSessions")
+  handRaises HandRaise[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String    @id @default(uuid())
+  code      String    @unique
+  title     String
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  endedAt   DateTime?
+
+  // Relations
+  teacherId  String
+  teacher    User        @relation("TeacherSessions", fields: [teacherId], references: [id], onDelete: Cascade)
+  handRaises HandRaise[]
+
+  @@map("sessions")
+}
+
+model HandRaise {
+  id            String          @id @default(uuid())
+  queuePosition Int
+  status        HandRaiseStatus @default(WAITING)
+  question      String?
+  raisedAt      DateTime        @default(now())
+  resolvedAt    DateTime?
+  waitTimeMs    Int?
+
+  // Relations
+  sessionId String
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  studentId String
+  student   User    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, studentId, status])
+  @@index([sessionId, status])
+  @@index([sessionId, queuePosition])
+  @@map("hand_raises")
+}
